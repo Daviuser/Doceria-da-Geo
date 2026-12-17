@@ -1,0 +1,104 @@
+generator client {
+  provider = "prisma-client-js"
+}
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+enum PricingMode {
+  UNIT
+  GRAM
+  KG
+  OPTIONS
+}
+enum OrderStatus {
+  PENDENTE
+  CONFIRMADO
+  EM_PREPARACAO
+  PRONTO
+  EM_ENTREGA
+  CONCLUIDO
+  CANCELADO
+}
+model AdminUser {
+  id           String @id @default(cuid())
+  email        String @unique
+  passwordHash String
+}
+model Category {
+  id       String    @id @default(cuid())
+  name     String
+  position Int       @default(0)
+  active   Boolean   @default(true)
+  products Product[]
+}
+model Product {
+  id          String       @id @default(cuid())
+  name        String
+  description String?
+  priceCents  Int
+  promoCents  Int?
+  available   Boolean      @default(true)
+  featured    Boolean      @default(false)
+  position    Int          @default(0)
+  categoryId  String
+  category    Category     @relation(fields: [categoryId], references: [id])
+  photos      Photo[]
+  rule        PricingRule?
+}
+model Photo {
+  id        String  @id @default(cuid())
+  url       String
+  productId String
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+}
+model PricingRule {
+  id            String       @id @default(cuid())
+  productId     String       @unique
+  product       Product      @relation(fields: [productId], references: [id], onDelete: Cascade)
+  mode          PricingMode
+  centsPerUnit  Decimal?     @db.Decimal(12, 4)
+  minGrams      Int?
+  maxGrams      Int?
+  stepGrams     Int?
+  defaultGrams  Int?
+  minQty        Int          @default(1)
+  allowCustom   Boolean      @default(false)
+  options       GramOption[]
+}
+model GramOption {
+  id     String      @id @default(cuid())
+  grams  Int
+  cents  Int
+  ruleId String
+  rule   PricingRule @relation(fields: [ruleId], references: [id], onDelete: Cascade)
+}
+model Order {
+  id            String      @id @default(cuid())
+  createdAt     DateTime    @default(now())
+  status        OrderStatus @default(PENDENTE)
+  customerName  String
+  phone         String
+  delivery      Boolean
+  address       String?
+  payment       String?
+  notes         String?
+  feeCents      Int         @default(0)
+  totalCents    Int
+  items         OrderItem[]
+}
+model OrderItem {
+  id        String  @id @default(cuid())
+  orderId   String
+  order     Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId String?
+  name      String
+  mode      PricingMode
+  grams     Int?
+  qty       Int
+  unitCents Int
+}
+model StoreSettings {
+  id   Int  @id @default(1)
+  data Json
+}
